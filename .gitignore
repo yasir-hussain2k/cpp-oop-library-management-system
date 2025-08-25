@@ -1,0 +1,18 @@
+# Ignore build outputs
+/bin/
+/build/
+
+# Ignore object files and intermediate files
+*.o
+*.tmp
+
+# Ignore executables
+*.exe
+*.out
+*.app
+
+# Ignore IDE/Editor specific files
+.vscode/
+
+# Ignore memory analysis reports
+memory_leak_report.txt
