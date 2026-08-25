@@ -18,8 +18,8 @@ public:
   std::string getAuthor() const;
   bool getStatus() const;
 
-  void issueBook();
-  void returnBook();
+  bool issueBook();
+  bool returnBook();
 };
 
 #endif

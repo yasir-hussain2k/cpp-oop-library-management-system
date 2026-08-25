@@ -11,11 +11,11 @@ private:
   std::vector<Member> members;
 
 public:
-  void addBook(const Book &book);
-  void addMember(const Member &member);
+  bool addBook(const Book &book);
+  bool addMember(const Member &member);
 
-  void issueBook(int bookId);
-  void returnBook(int bookId);
+  bool issueBook(int bookId);
+  bool returnBook(int bookId);
 
   void listBooks() const;
   void listMembers() const;
