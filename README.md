@@ -1,193 +1,136 @@
-# 📚 Library Management System
+# Library Management System
 
-## 📖 Project Description
+A C++17 console-based Library Management System demonstrating modern OOP,
+RAII, role-based access control (RBAC), CSV persistence, and testable service
+boundaries.
 
-This project is a **command-line Library Management System** written in **C++ (C++17)** using an **object-oriented design**. It supports essential library operations for managing books and members, such as issuing and returning books.
+## Features
 
-### Key Highlights:
+- Polymorphic catalogue with `Book`, `Magazine`, and `ResearchPaper` items.
+- Inventory tracking through total and available copy counts.
+- Student, Faculty, Librarian, and Admin accounts with account metadata,
+  salted password hashes, status, and timestamps.
+- Login, logout, registration, password reset/change, and account activation.
+- Central permission matrix enforced by `AuthorizationGuard`.
+- Search by title/author, genre and availability filtering, item add/remove.
+- Checkout, return, active-loan tracking, overdue fines, and reservations.
+- CSV-backed books, members, and loan records in a local `data/` directory.
+- Defensive console input, role-aware menus, Google Test/Mock tests, and
+  AddressSanitizer build support.
 
-- **Clean Architecture**: A well-organized codebase for easy maintenance.
-- **Automated Testing**: Unit testing with **Google Test & Google Mock**.
-- **Memory Safety**: Analysis using **AddressSanitizer** to detect runtime issues.
-- **Build Automation**: A robust **Makefile** for streamlined development.
-
----
-
-## ✅ Features
-
-- **Book Management**: Add, issue, and return books.
-- **Member Management**: Add and manage members.
-- **Testing**: Comprehensive unit tests to ensure code quality.
-- **Memory Analysis**: AddressSanitizer integration for detecting leaks and buffer overflows.
-
----
-
-## 🖥️ Environment
-
-- **Operating System**: Windows 10 / 11
-- **IDE**: Visual Studio Code
-- **Compiler**: clang++ (MSYS2 Clang64)
-- **Build System**: make (mingw32-make alias)
-- **Unit Testing Framework**: Google Test & Google Mock
-
----
-
-## 📂 Project Structure
+## Architecture
 
 ```
-.
-├── bin/            # Compiled executables
-├── build/          # Intermediate object files
-├── extern/         # External libraries (Google Test)
-├── include/        # Header files
-├── src/            # Source files
-├── test/           # Test source files
-├── Makefile        # Build automation script
-└── README.md       # Project documentation
+Console UI (MenuManager / InputValidator)
+                |
+Services (Auth, Catalog, Circulation, Fine, User)
+                |
+Domain (LibraryItem / Member hierarchies / LoanRecord)
+                |
+Persistence (CSV repositories and repository interfaces)
 ```
 
----
+```
+include/
+  domain/        # Items, users, accounts, and loans
+  exceptions/    # Domain exception hierarchy
+  persistence/   # CSV repositories and abstractions
+  security/      # Password hashing, permissions, authorization
+  services/      # Application use cases
+  ui/            # Role-aware console menu
+  utils/         # Safe console input helpers
+src/              # Implementations mirroring include/
+test/             # Google Test/Mock suites and in-memory fakes
+data/             # Runtime CSV data (ignored by Git)
+```
 
-## ⚙️ Prerequisites
+## Domain model
 
-You need the following tools to compile and run the project:
+`LibraryItem` is an abstract base class owned with
+`std::unique_ptr<LibraryItem>`. Its concrete item types implement cloning,
+detail display, type identity, and per-day fine calculation.
 
-- **MSYS2**: A software distribution for Windows.
-- **Clang**: The C++ compiler.
-- **Git**: To clone the repository.
-- **Google Test**: The unit testing framework.
+`Member` is an abstract base for Student, Faculty, Librarian, and Admin.
+Students can borrow up to 3 items for 14 days; Faculty can borrow up to 10
+items for 30 days. Staff roles are used for catalogue and user management.
 
----
+## Authentication and permissions
 
-## 🛠 Installation Guide (Windows)
+`AuthService` uses `PasswordHasher` and stores the active user in
+`SessionContext`. Protected operations use `AuthorizationGuard`, which checks
+the `RolePermissions` matrix before performing the requested action.
 
-### **1️⃣ Install MSYS2**
+When no member records exist, the application creates a local development
+administrator account:
 
-Download the installer from the [MSYS2 Official Site](https://www.msys2.org/).
+```
+username: admin
+password: admin123
+```
 
----
+Change this password after first use.
 
-### **2️⃣ Update MSYS2**
+## Persistence and console behaviour
 
-Open the **MSYS2 terminal** and run:
+The program creates `data/` automatically and stores:
+
+- `data/books.csv`
+- `data/members.csv`
+- `data/loans.csv`
+
+`MenuManager` displays options according to the active role. Input utilities
+recover from malformed numeric input and reject required empty values. Runtime
+data is ignored by Git to keep local accounts and loans private.
+
+## Prerequisites
+
+The project targets Windows with MSYS2 Clang64:
+
+- `clang++` with C++17 support
+- GNU Make / `mingw32-make`
+- Google Test and Google Mock
+
+From an MSYS2 terminal:
 
 ```bash
 pacman -Syu
-```
-
-Restart the terminal and run:
-
-```bash
 pacman -Su
-```
-
----
-
-### **3️⃣ Install Clang64 Toolchain**
-
-Install **Clang**, **make**, and essential build tools:
-
-```bash
 pacman -S --needed base-devel clang64/mingw-w64-clang-x86_64-toolchain
-```
-
----
-
-### **4️⃣ Install Google Test**
-
-```bash
 pacman -S mingw-w64-clang-x86_64-gtest
 ```
 
----
-
-### **5️⃣ Install Git**
-
-```bash
-pacman -S git
-```
-
----
-
-### **6️⃣ Add Clang to PATH**
-
-Add this to your **Windows Environment Variables**:
-
-```
-C:\msys64\clang64\bin
-```
-
----
-
-### **7️⃣ Create an Alias for `make`**
-
-By default, `make` is called `mingw32-make`. Create an alias:
+Ensure `C:\msys64\clang64\bin` is on `PATH`. Override the installation path
+if required:
 
 ```bash
-echo "alias make=mingw32-make" >> ~/.bashrc
-source ~/.bashrc
+make MINGW_PREFIX=C:/msys64/clang64 all
 ```
 
----
-
-## ✅ Build & Run Instructions
-
-All build commands are handled by the **Makefile**.
-
-### **Build Application**
+## Build and test
 
 ```bash
-make all
+make all                 # Build bin/LMS.exe
+make run                 # Build and start the console UI
+make test                # Build and run all discovered Google Test suites
+make memory_leak_check   # Run the AddressSanitizer test executable
+make coverage            # Build and run coverage-instrumented tests
+make clean               # Remove generated artefacts
 ```
 
-This compiles all source files and creates:
+The Makefile includes the nested `src/` and `test/` trees, so new domain,
+service, and test files are built automatically.
 
-```
-bin/LMS.exe
-```
+## Testing
 
----
+Tests cover item polymorphism and inventory, member policies, authentication,
+password hashing, authorization, catalogue queries, circulation and fines,
+CSV serialization, and input validation. `IMemberRepository` and
+`ILoanRepository` allow these service tests to use in-memory fakes rather
+than writing CSV files.
 
-### **Run Application**
+## Development notes
 
-```bash
-make run
-```
-
----
-
-### **Build & Runs Tests**
-
-```bash
-make test
-```
-
-This compiles your test files and creates and runs it:
-
-```
-bin/tests.exe
-```
-
----
-
-### **Memory Analysis**
-
-To check for memory leaks using **AddressSanitizer**:
-
-```bash
-make memory_leak_check
-```
-
-Generates:
-
-```
-memory_leak_report.txt
-```
-
----
-
-### **Clean Project**
-
-```bash
-make clean
-```
+- `data/`, `bin/`, `build/`, executables, temporary files, and local
+  AI/editor artefacts are ignored by Git.
+- Keep authorization checks in the service layer, not only the UI.
+- See `REMAINING_IMPLEMENTATION.md` for the detailed implementation roadmap.
