@@ -1,20 +1,6 @@
-#ifndef ADMIN_HPP
-#define ADMIN_HPP
+#ifndef LMS_ADMIN_HPP_COMPAT
+#define LMS_ADMIN_HPP_COMPAT
 
-#include "Member.hpp"
-#include <ctime>
-#include <string>
+#include "domain/users/Admin.hpp"
 
-class Admin : public Member {
-private:
-   [[maybe_unused]] std::string adminCredentials;
-
-public:
-   Admin();
-   Admin(int id, const std::string &name);
-   Admin(int id, const std::string &name, const std::string &username,
-         const std::string &passwordHash, bool active,
-         std::time_t createdAt, std::time_t updatedAt);
-};
-
-#endif
+#endif  // LMS_ADMIN_HPP_COMPAT

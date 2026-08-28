@@ -19,3 +19,4 @@
 
 # Ignore memory analysis reports
 memory_leak_report.txt
+.aider*

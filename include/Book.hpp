@@ -1,25 +1,9 @@
-#ifndef BOOK_HPP
-#define BOOK_HPP
+#ifndef LMS_BOOK_HPP_COMPAT
+#define LMS_BOOK_HPP_COMPAT
 
-#include <string>
+// Compatibility shim.  `Book` now lives in the domain layer and inherits
+// from `LibraryItem`.  Existing code (and tests) that includes <Book.hpp>
+// transparently gets the new polymorphic Book.
+#include "domain/items/Book.hpp"
 
-class Book {
-private:
-  int id;
-  std::string title;
-  std::string author;
-  bool isIssued;
-
-public:
-  Book(int id, const std::string &title, const std::string &author);
-
-  int getId() const;
-  std::string getTitle() const;
-  std::string getAuthor() const;
-  bool getStatus() const;
-
-  bool issueBook();
-  bool returnBook();
-};
-
-#endif
+#endif  // LMS_BOOK_HPP_COMPAT
