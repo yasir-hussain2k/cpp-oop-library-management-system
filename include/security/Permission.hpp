@@ -22,6 +22,10 @@ enum class Permission {
   ViewReports,
   SearchCatalog,
   ReserveItem,
+  RequestItem,
+  ViewOwnBills,
+  ApproveRequests,
+  ViewBills,
 };
 
 const char* toString(Permission p);

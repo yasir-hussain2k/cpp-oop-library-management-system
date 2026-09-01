@@ -24,6 +24,9 @@ struct Account {
   std::time_t createdAt{0};
   std::time_t updatedAt{0};
   AccountStatus status{AccountStatus::Active};
+  /** Count of unpaid late-return offences; reaching 3 auto-blocks the
+   *  account.  Cleared when the balance is settled in full. */
+  int violationCount{0};
 };
 
 }  // namespace lms::domain

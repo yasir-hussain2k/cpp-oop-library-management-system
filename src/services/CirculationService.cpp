@@ -16,9 +16,11 @@ namespace lms::services {
 
 CirculationService::CirculationService(
     Library& library, persistence::ILoanRepository& loanRepository,
+    persistence::IRequestRepository& requestRepository,
     FineService& fineService, security::AuthorizationGuard& guard)
     : library_(library),
       loanRepository_(loanRepository),
+      requestRepository_(requestRepository),
       fineService_(fineService),
       guard_(guard) {}
 
@@ -43,9 +45,16 @@ long daysOverdue(std::time_t due, std::time_t now) {
 
 }  // namespace
 
+// ---- Direct checkout (Librarian/Staff) ---------------------------------------
+
 domain::LoanRecord CirculationService::checkoutItem(int userId, int itemId,
-                                                    std::time_t now) {
+                                                     std::time_t now) {
   guard_.require(security::Permission::IssueBook);
+  return doCheckout(userId, itemId, now);
+}
+
+domain::LoanRecord CirculationService::doCheckout(int userId, int itemId,
+                                                    std::time_t now) {
   auto* member = library_.findMember(userId).value_or(nullptr);
   if (!member) {
     throw lms::exceptions::MemberNotFoundException(userId);
@@ -61,7 +70,6 @@ domain::LoanRecord CirculationService::checkoutItem(int userId, int itemId,
   if (!item->isAvailable()) {
     throw lms::exceptions::ItemUnavailableException(itemId);
   }
-  // Count current loans for the user.
   ensureLoansLoaded();
   int currentLoans = 0;
   for (const auto& l : cachedLoans_) {
@@ -73,7 +81,6 @@ domain::LoanRecord CirculationService::checkoutItem(int userId, int itemId,
     throw lms::exceptions::LoanLimitExceededException(
         userId, member->getMaxBorrowLimit());
   }
-  // Reduce available copies by one.
   if (auto* book = dynamic_cast<domain::Book*>(item)) {
     book->issueBook();
   } else {
@@ -91,13 +98,14 @@ domain::LoanRecord CirculationService::checkoutItem(int userId, int itemId,
   return loan;
 }
 
+// ---- Return ------------------------------------------------------------------
+
 domain::LoanRecord CirculationService::returnItem(int loanId,
-                                                  std::time_t now) {
+                                                   std::time_t now) {
   guard_.require(security::Permission::ReturnBook);
   ensureLoansLoaded();
   for (auto& loan : cachedLoans_) {
     if (loan.loanId == loanId && loan.status == domain::LoanStatus::Active) {
-      // Restore an available copy.
       auto* item = library_.findItem(loan.itemId).value_or(nullptr);
       if (item) {
         if (auto* book = dynamic_cast<domain::Book*>(item)) {
@@ -106,16 +114,17 @@ domain::LoanRecord CirculationService::returnItem(int loanId,
           item->setAvailableCopies(item->getAvailableCopies() + 1);
         }
       }
-      // Compute overdue fine.
       const long overdueDays = daysOverdue(loan.dueDate, now);
       loan.returnDate = now;
       loan.status = (overdueDays > 0) ? domain::LoanStatus::Overdue
                                        : domain::LoanStatus::Returned;
       if (overdueDays > 0 && item) {
+        std::string desc = "Late return of item #" +
+                           std::to_string(loan.itemId);
         fineService_.applyPenalty(loan.memberId,
-                                  item->calculateFine(now) * overdueDays);
+                                  item->calculateFine(now) * overdueDays,
+                                  desc);
       }
-      // Persist via full rewrite.
       loanRepository_.saveAll(cachedLoans_);
       return loan;
     }
@@ -123,12 +132,16 @@ domain::LoanRecord CirculationService::returnItem(int loanId,
   throw lms::exceptions::LoanNotFoundException(loanId);
 }
 
+// ---- Reservation (unchanged) ------------------------------------------------
+
 void CirculationService::reserveItem(int userId, int itemId) {
   if (!library_.findItem(itemId).has_value()) {
     throw lms::exceptions::ItemNotFoundException(itemId);
   }
   reservations_[itemId].push_back(userId);
 }
+
+// ---- Loan queries ------------------------------------------------------------
 
 std::vector<domain::LoanRecord> CirculationService::activeLoansFor(
     int userId) const {
@@ -145,6 +158,116 @@ std::vector<domain::LoanRecord> CirculationService::activeLoansFor(
 std::vector<domain::LoanRecord> CirculationService::allLoans() const {
   ensureLoansLoaded();
   return cachedLoans_;
+}
+
+// ---- Issue requests ----------------------------------------------------------
+
+domain::IssueRequest CirculationService::requestIssue(int userId, int itemId,
+                                                       std::time_t now) {
+  guard_.require(security::Permission::RequestItem);
+  auto* member = library_.findMember(userId).value_or(nullptr);
+  if (!member) {
+    throw lms::exceptions::MemberNotFoundException(userId);
+  }
+  if (!member->isActive()) {
+    throw lms::exceptions::AuthenticationException(
+        "Member account is not active");
+  }
+  auto* item = library_.findItem(itemId).value_or(nullptr);
+  if (!item) {
+    throw lms::exceptions::ItemNotFoundException(itemId);
+  }
+  auto existing = requestRepository_.loadAll();
+  for (const auto& r : existing) {
+    if (r.memberId == userId && r.itemId == itemId &&
+        r.status == domain::RequestStatus::Pending) {
+      throw lms::exceptions::InvalidInputException(
+          "A pending request already exists for this item");
+    }
+  }
+  int maxId = 0;
+  for (const auto& r : existing) {
+    maxId = std::max(maxId, r.requestId);
+  }
+  domain::IssueRequest req;
+  req.requestId = maxId + 1;
+  req.memberId = userId;
+  req.itemId = itemId;
+  req.requestDate = now;
+  req.status = domain::RequestStatus::Pending;
+  requestRepository_.add(req);
+  return req;
+}
+
+std::vector<domain::IssueRequest> CirculationService::pendingRequests() const {
+  auto all = requestRepository_.loadAll();
+  std::vector<domain::IssueRequest> out;
+  for (const auto& r : all) {
+    if (r.status == domain::RequestStatus::Pending) {
+      out.push_back(r);
+    }
+  }
+  return out;
+}
+
+std::vector<domain::IssueRequest> CirculationService::requestsFor(
+    int userId) const {
+  auto all = requestRepository_.loadAll();
+  std::vector<domain::IssueRequest> out;
+  for (const auto& r : all) {
+    if (r.memberId == userId) {
+      out.push_back(r);
+    }
+  }
+  return out;
+}
+
+domain::IssueRequest CirculationService::approveRequest(int requestId,
+                                                         std::time_t now) {
+  guard_.require(security::Permission::ApproveRequests);
+  auto all = requestRepository_.loadAll();
+  domain::IssueRequest* target = nullptr;
+  for (auto& r : all) {
+    if (r.requestId == requestId &&
+        r.status == domain::RequestStatus::Pending) {
+      target = &r;
+      break;
+    }
+  }
+  if (!target) {
+    throw lms::exceptions::InvalidInputException(
+        "Request not found or not pending");
+  }
+  target->status = domain::RequestStatus::Approved;
+  target->decidedDate = now;
+  // Underlying checkout — bypasses the IssueBook guard because we
+  // hold ApproveRequests (Librarian) instead.
+  doCheckout(target->memberId, target->itemId, now);
+  requestRepository_.saveAll(all);
+  return *target;
+}
+
+domain::IssueRequest CirculationService::rejectRequest(int requestId,
+                                                        const std::string& note) {
+  guard_.require(security::Permission::ApproveRequests);
+  auto all = requestRepository_.loadAll();
+  domain::IssueRequest* target = nullptr;
+  for (auto& r : all) {
+    if (r.requestId == requestId &&
+        r.status == domain::RequestStatus::Pending) {
+      target = &r;
+      break;
+    }
+  }
+  if (!target) {
+    throw lms::exceptions::InvalidInputException(
+        "Request not found or not pending");
+  }
+  target->status = domain::RequestStatus::Rejected;
+  target->decidedDate = std::time(nullptr);
+  target->note = note;
+  requestRepository_.saveAll(all);
+  return *target;
 }
 
 }  // namespace lms::services

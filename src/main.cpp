@@ -3,9 +3,11 @@
 #include "domain/users/Admin.hpp"
 #include "domain/users/Librarian.hpp"
 #include "domain/users/Student.hpp"
+#include "persistence/BillingRepository.hpp"
 #include "persistence/BookRepository.hpp"
 #include "persistence/LoanRepository.hpp"
 #include "persistence/MemberRepository.hpp"
+#include "persistence/RequestRepository.hpp"
 #include "security/AuthorizationGuard.hpp"
 #include "security/PasswordHasher.hpp"
 #include "services/AuthService.hpp"
@@ -33,6 +35,8 @@ int main() {
   persistence::BookRepository bookRepo("data/books.csv");
   persistence::MemberRepository memberRepo("data/members.csv");
   persistence::LoanRepository loanRepo("data/loans.csv");
+  persistence::RequestRepository requestRepo("data/requests.csv");
+  persistence::BillingRepository billingRepo("data/billing.csv");
 
   // ---- In-memory state ---------------------------------------------------
   Library library;
@@ -65,8 +69,9 @@ int main() {
   security::AuthorizationGuard guard(session);
   services::AuthService auth(memberRepo, hasher, session);
   services::CatalogService catalog(library, guard);
-  services::FineService fines(library, memberRepo, guard);
-  services::CirculationService circulation(library, loanRepo, fines, guard);
+  services::FineService fines(library, memberRepo, billingRepo, guard);
+  services::CirculationService circulation(library, loanRepo, requestRepo,
+                                           fines, guard);
   services::UserService users(memberRepo, auth, guard);
 
   // ---- UI ----------------------------------------------------------------

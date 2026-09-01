@@ -15,6 +15,10 @@ const char* toString(Permission p) {
     case Permission::ViewReports:   return "ViewReports";
     case Permission::SearchCatalog: return "SearchCatalog";
     case Permission::ReserveItem:   return "ReserveItem";
+    case Permission::RequestItem:   return "RequestItem";
+    case Permission::ViewOwnBills:  return "ViewOwnBills";
+    case Permission::ApproveRequests: return "ApproveRequests";
+    case Permission::ViewBills:     return "ViewBills";
   }
   return "Unknown";
 }

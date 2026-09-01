@@ -1,3 +1,4 @@
+#include "exceptions/LibraryException.hpp"
 #include "security/AuthorizationGuard.hpp"
 #include "security/Permission.hpp"
 #include "security/RolePermissions.hpp"
@@ -11,20 +12,28 @@ using lms::services::SessionContext;
 
 TEST(RolePermissionsTest, StudentCanSearch) {
   EXPECT_TRUE(RolePermissions::roleHas("Student", Permission::SearchCatalog));
+  EXPECT_TRUE(RolePermissions::roleHas("Student", Permission::RequestItem));
   EXPECT_FALSE(RolePermissions::roleHas("Student", Permission::AddBook));
   EXPECT_FALSE(RolePermissions::roleHas("Student", Permission::ManageUsers));
 }
 
 TEST(RolePermissionsTest, LibrarianCanIssue) {
   EXPECT_TRUE(RolePermissions::roleHas("Librarian", Permission::IssueBook));
+  EXPECT_TRUE(RolePermissions::roleHas("Librarian", Permission::ApproveRequests));
+  EXPECT_TRUE(RolePermissions::roleHas("Librarian", Permission::ViewBills));
   EXPECT_FALSE(RolePermissions::roleHas("Librarian", Permission::ManageUsers));
 }
 
 TEST(RolePermissionsTest, AdminHasEverything) {
   for (auto p : {Permission::AddBook, Permission::ManageUsers,
-                 Permission::ResetPassword, Permission::ViewReports}) {
+                 Permission::ResetPassword, Permission::ViewReports,
+                 Permission::ApproveRequests, Permission::ViewBills}) {
     EXPECT_TRUE(RolePermissions::roleHas("Admin", p));
   }
+}
+
+TEST(RolePermissionsTest, UserHasNoPermissions) {
+  EXPECT_TRUE(RolePermissions::forRole("User").empty());
 }
 
 TEST(AuthorizationGuardTest, UnauthenticatedRequiresLogin) {

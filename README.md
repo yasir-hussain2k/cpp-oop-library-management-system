@@ -8,13 +8,24 @@ boundaries.
 
 - Polymorphic catalogue with `Book`, `Magazine`, and `ResearchPaper` items.
 - Inventory tracking through total and available copy counts.
-- Student, Faculty, Librarian, and Admin accounts with account metadata,
-  salted password hashes, status, and timestamps.
-- Login, logout, registration, password reset/change, and account activation.
+- Student, Faculty, Librarian, and Admin accounts, plus a pending `User`
+  role awaiting role assignment, with account metadata, salted password
+  hashes, status, and timestamps.
+- Login, logout, registration, password reset/change, and account
+  activation. New registrations become a pending `User` until an Admin
+  assigns a concrete role.
+- Student self-service: request an item to borrow, view active loans and
+  issue-request status, review a per-member bill, and pay fines.
+- Librarian/Admin: catalogue management, approve/reject issuance requests,
+  direct issue/return, view all loans and statements, and user management
+  (assign role, delete, suspend, ban, unban, reset password).
+- Automatic account blocking after 3 unpaid late-return violations; paying
+  the balance to zero resets the counter.
 - Central permission matrix enforced by `AuthorizationGuard`.
 - Search by title/author, genre and availability filtering, item add/remove.
 - Checkout, return, active-loan tracking, overdue fines, and reservations.
-- CSV-backed books, members, and loan records in a local `data/` directory.
+- CSV-backed books, members, loans, issuance requests, and billing ledger in
+  a local `data/` directory.
 - Defensive console input, role-aware menus, Google Test/Mock tests, and
   AddressSanitizer build support.
 
@@ -40,9 +51,13 @@ include/
   ui/            # Role-aware console menu
   utils/         # Safe console input helpers
 src/              # Implementations mirroring include/
-test/             # Google Test/Mock suites and in-memory fakes
+test/             # Google Test/Mock suites, mocks/, and in-memory fakes
 data/             # Runtime CSV data (ignored by Git)
 ```
+
+Some legacy top-level headers (`include/Book.hpp`, `include/Member.hpp`,
+etc.) coexist with the canonical `include/domain/` paths. Prefer the
+`domain/` path for new code.
 
 ## Domain model
 
@@ -50,15 +65,21 @@ data/             # Runtime CSV data (ignored by Git)
 `std::unique_ptr<LibraryItem>`. Its concrete item types implement cloning,
 detail display, type identity, and per-day fine calculation.
 
-`Member` is an abstract base for Student, Faculty, Librarian, and Admin.
-Students can borrow up to 3 items for 14 days; Faculty can borrow up to 10
-items for 30 days. Staff roles are used for catalogue and user management.
+`Member` is an abstract base for Student, Faculty, Librarian, and Admin,
+plus a pending `User` role. Students can borrow up to 3 items for 14 days;
+Faculty can borrow up to 10 items for 30 days. Staff roles are used for
+catalogue and user management.
 
 ## Authentication and permissions
 
 `AuthService` uses `PasswordHasher` and stores the active user in
-`SessionContext`. Protected operations use `AuthorizationGuard`, which checks
-the `RolePermissions` matrix before performing the requested action.
+`SessionContext` (which owns the authenticated member for the session's
+lifetime). Protected operations use `AuthorizationGuard`, which checks the
+`RolePermissions` matrix before performing the requested action.
+
+Registration always creates a **pending `User` account** (no role, no
+permissions). Such an account cannot log in until an Admin assigns it a
+concrete role (Student, Faculty, or Librarian) via User Management.
 
 When no member records exist, the application creates a local development
 administrator account:
@@ -77,6 +98,8 @@ The program creates `data/` automatically and stores:
 - `data/books.csv`
 - `data/members.csv`
 - `data/loans.csv`
+- `data/requests.csv` — student issuance requests
+- `data/billing.csv` — per-member charge/penalty/payment ledger
 
 `MenuManager` displays options according to the active role. Input utilities
 recover from malformed numeric input and reject required empty values. Runtime
@@ -117,15 +140,18 @@ make coverage            # Build and run coverage-instrumented tests
 make clean               # Remove generated artefacts
 ```
 
-The Makefile includes the nested `src/` and `test/` trees, so new domain,
-service, and test files are built automatically.
+The Makefile includes the nested `src/` and `test/` trees (up to two
+subdirectory levels deep) without manual registration, so new domain,
+service, and test files are picked up automatically.
 
 ## Testing
 
 Tests cover item polymorphism and inventory, member policies, authentication,
-password hashing, authorization, catalogue queries, circulation and fines,
-CSV serialization, and input validation. `IMemberRepository` and
-`ILoanRepository` allow these service tests to use in-memory fakes rather
+authorization, pending-role handling, user management, catalogue queries,
+circulation and fines (including issuance requests and the billing ledger),
+CSV serialization, and input validation. The repository interfaces
+(`IMemberRepository`, `ILoanRepository`, `IRequestRepository`,
+`IBillingRepository`) allow these service tests to use in-memory fakes rather
 than writing CSV files.
 
 ## Development notes

@@ -6,14 +6,18 @@ namespace lms::security {
 
 namespace {
 
+const std::set<Permission> kUserPermissions = {};  // pending role: no access
+
 const std::set<Permission> kStudentPermissions = {
     Permission::SearchCatalog,
-    Permission::ReserveItem,
+    Permission::RequestItem,
+    Permission::ViewOwnBills,
 };
 
 const std::set<Permission> kFacultyPermissions = {
     Permission::SearchCatalog,
-    Permission::ReserveItem,
+    Permission::RequestItem,
+    Permission::ViewOwnBills,
 };
 
 const std::set<Permission> kLibrarianPermissions = {
@@ -24,7 +28,8 @@ const std::set<Permission> kLibrarianPermissions = {
     Permission::ReturnBook,
     Permission::ViewMembers,
     Permission::SearchCatalog,
-    Permission::ReserveItem,
+    Permission::ApproveRequests,
+    Permission::ViewBills,
 };
 
 const std::set<Permission> kAdminPermissions = {
@@ -38,11 +43,13 @@ const std::set<Permission> kAdminPermissions = {
     Permission::ResetPassword,
     Permission::ViewReports,
     Permission::SearchCatalog,
-    Permission::ReserveItem,
+    Permission::ApproveRequests,
+    Permission::ViewBills,
 };
 
 const std::set<Permission>& lookup(const std::string& role) {
   static const std::unordered_map<std::string, std::set<Permission>> kMap = {
+      {"User",      kUserPermissions},
       {"Student",   kStudentPermissions},
       {"Faculty",   kFacultyPermissions},
       {"Librarian", kLibrarianPermissions},

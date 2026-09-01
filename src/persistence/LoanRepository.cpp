@@ -55,6 +55,8 @@ domain::LoanRecord deserializeLoan(const std::vector<std::string>& fields) {
 LoanRepository::LoanRepository(std::string path)
     : path_(path), backing_(path, serializeLoan, deserializeLoan) {}
 
+LoanRepository::~LoanRepository() = default;
+
 std::vector<domain::LoanRecord> LoanRepository::loadAll() {
   return backing_.loadAll();
 }

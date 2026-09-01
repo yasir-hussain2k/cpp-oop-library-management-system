@@ -17,6 +17,10 @@ namespace lms::ui {
  * Role-aware menu router.  Builds the menu options dynamically based on
  * the active session's role + the permission matrix, then drives the
  * presentation loop until the user logs out.
+ *
+ * Unauthenticated visitors can only List / Search / Login / Register.
+ * Registration always yields a pending `User` account; an Admin later
+ * assigns Student/Faculty/Librarian via User Management.
  */
 class MenuManager {
  public:
@@ -46,11 +50,20 @@ class MenuManager {
   void searchItems(std::istream& in, std::ostream& out) const;
   void addItemFlow(std::istream& in, std::ostream& out);
   void removeItemFlow(std::istream& in, std::ostream& out);
+
+  void requestIssueFlow(std::istream& in, std::ostream& out);
+  void myLoans(std::ostream& out) const;
+  void myRequests(std::ostream& out) const;
+  void myStatement(std::ostream& out) const;
+  void payFineFlow(std::istream& in, std::ostream& out);
+
+  void pendingRequestsFlow(std::istream& in, std::ostream& out);
   void issueItemFlow(std::istream& in, std::ostream& out);
   void returnItemFlow(std::istream& in, std::ostream& out);
-  void myLoans(std::ostream& out) const;
-  void payFineFlow(std::istream& in, std::ostream& out);
+  void listAllLoans(std::ostream& out) const;
+  void listAllStatements(std::ostream& out) const;
   void listMembers(std::ostream& out) const;
+
   void userManagementFlow(std::istream& in, std::ostream& out);
   void loginFlow(std::istream& in, std::ostream& out);
   void logoutFlow();

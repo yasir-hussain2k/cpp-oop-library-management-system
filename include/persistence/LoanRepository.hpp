@@ -17,6 +17,7 @@ namespace lms::persistence {
 class LoanRepository : public ILoanRepository {
  public:
   explicit LoanRepository(std::string path);
+  ~LoanRepository() override;
 
   std::vector<domain::LoanRecord> loadAll() override;
   void saveAll(const std::vector<domain::LoanRecord>& loans) override;

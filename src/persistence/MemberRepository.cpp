@@ -4,6 +4,7 @@
 #include "domain/users/Faculty.hpp"
 #include "domain/users/Librarian.hpp"
 #include "domain/users/Student.hpp"
+#include "domain/users/User.hpp"
 #include "exceptions/LibraryException.hpp"
 #include "persistence/CsvSerializer.hpp"
 
@@ -47,19 +48,22 @@ std::vector<std::string> serializeMember(const domain::Member& m) {
   fields.push_back(std::to_string(static_cast<long long>(m.getAccount().createdAt)));
   fields.push_back(std::to_string(static_cast<long long>(m.getAccount().updatedAt)));
   fields.push_back(statusToString(m.getAccountStatus()));
+  fields.push_back(std::to_string(m.getAccount().violationCount));
   return fields;
 }
 
 std::unique_ptr<domain::Member> deserializeMember(
     const std::vector<std::string>& fields) {
-  if (fields.size() < 10) {
+  if (fields.size() < 11) {
     throw std::runtime_error("Member row too short");
   }
   const std::string& role = fields[0];
   const int id = std::stoi(fields[1]);
   const std::string& name = fields[2];
   std::unique_ptr<domain::Member> member;
-  if (role == "Student") {
+  if (role == "User") {
+    member = std::make_unique<domain::User>(id, name);
+  } else if (role == "Student") {
     member = std::make_unique<domain::Student>(id, name);
   } else if (role == "Faculty") {
     member = std::make_unique<domain::Faculty>(id, name);
@@ -79,12 +83,15 @@ std::unique_ptr<domain::Member> deserializeMember(
   member->getAccount().updatedAt =
       static_cast<std::time_t>(std::stoll(fields[8]));
   member->setAccountStatus(statusFromString(fields[9]));
+  member->getAccount().violationCount = std::stoi(fields[10]);
   return member;
 }
 
 }  // namespace
 
 MemberRepository::MemberRepository(std::string path) : path_(std::move(path)) {}
+
+MemberRepository::~MemberRepository() = default;
 
 std::vector<std::unique_ptr<domain::Member>> MemberRepository::loadAll() {
   std::vector<std::unique_ptr<domain::Member>> result;

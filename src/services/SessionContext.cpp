@@ -16,19 +16,19 @@ void SessionContext::logout() {
 }
 
 const domain::Member* SessionContext::currentUser() const {
-  return user_.lock().get();
+  return user_.get();
 }
 
 std::string SessionContext::currentRole() const {
-  if (auto user = user_.lock()) {
-    return user->getRole();
+  if (user_) {
+    return user_->getRole();
   }
   return {};
 }
 
 int SessionContext::currentUserId() const {
-  if (auto user = user_.lock()) {
-    return user->getId();
+  if (user_) {
+    return user_->getId();
   }
   return 0;
 }

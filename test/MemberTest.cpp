@@ -1,21 +1,15 @@
 #include "domain/users/Admin.hpp"
 #include "domain/users/Faculty.hpp"
 #include "domain/users/Librarian.hpp"
-#include "domain/users/Member.hpp"
 #include "domain/users/Student.hpp"
+#include "domain/users/User.hpp"
 #include "gtest/gtest.h"
 
 using lms::domain::Admin;
 using lms::domain::Faculty;
 using lms::domain::Librarian;
-using lms::domain::Member;
 using lms::domain::Student;
-
-TEST(MemberTest, ConstructorAndGetters) {
-  Member member(1, "Alice");
-  EXPECT_EQ(member.getId(), 1);
-  EXPECT_EQ(member.getName(), "Alice");
-}
+using lms::domain::User;
 
 TEST(MemberTest, StudentLimits) {
   Student s(1, "S");
@@ -40,6 +34,20 @@ TEST(MemberTest, AdminAndLibrarian) {
   EXPECT_EQ(l.getMaxBorrowLimit(), 0);
 }
 
+TEST(MemberTest, UserPendingRole) {
+  User u(1, "U");
+  EXPECT_EQ(u.getRole(), "User");
+  EXPECT_EQ(u.getMaxBorrowLimit(), 0);
+  EXPECT_EQ(u.getLoanDurationDays(), 0);
+}
+
+TEST(MemberTest, UserClone) {
+  User u(1, "U");
+  auto clone = u.clone();
+  EXPECT_EQ(clone->getRole(), "User");
+  EXPECT_EQ(clone->getId(), 1);
+}
+
 TEST(MemberTest, AuthMetadataSurvivesRoundTrip) {
   Student s(1, "S", "alice", "hash", true, 10, 20);
   EXPECT_EQ(s.getUsername(), "alice");
@@ -47,4 +55,9 @@ TEST(MemberTest, AuthMetadataSurvivesRoundTrip) {
   EXPECT_TRUE(s.isActive());
   s.setActive(false);
   EXPECT_FALSE(s.isActive());
+}
+
+TEST(MemberTest, ViolationCountDefault) {
+  Student s(1, "S");
+  EXPECT_EQ(s.getAccount().violationCount, 0);
 }

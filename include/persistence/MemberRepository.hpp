@@ -17,6 +17,7 @@ namespace lms::persistence {
 class MemberRepository : public IMemberRepository {
  public:
   explicit MemberRepository(std::string path);
+  ~MemberRepository() override;
 
   std::vector<std::unique_ptr<domain::Member>> loadAll() override;
   void saveAll(const std::vector<const domain::Member*>& members) override;
