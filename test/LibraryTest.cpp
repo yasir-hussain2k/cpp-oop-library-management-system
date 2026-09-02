@@ -1,5 +1,8 @@
 #include "Library.hpp"
+#include "domain/items/Book.hpp"
 #include "gtest/gtest.h"
+
+using lms::domain::Book;
 
 TEST(LibraryTest, AddBookAndList) {
   Library lib;

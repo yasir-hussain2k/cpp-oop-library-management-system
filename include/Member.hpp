@@ -1,18 +1,9 @@
-#ifndef MEMBER_HPP
-#define MEMBER_HPP
+#ifndef LMS_MEMBER_HPP_COMPAT
+#define LMS_MEMBER_HPP_COMPAT
 
-#include <string>
+// Compatibility shim.  `Member` now lives in the domain layer.  Existing
+// code (and tests) that includes <Member.hpp> transparently gets the new
+// polymorphic Member hierarchy.
+#include "domain/users/Member.hpp"
 
-class Member {
-private:
-  int id;
-  std::string name;
-
-public:
-  Member(int id, const std::string &name);
-
-  int getId() const;
-  std::string getName() const;
-};
-
-#endif
+#endif  // LMS_MEMBER_HPP_COMPAT

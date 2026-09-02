@@ -2,6 +2,9 @@
 /bin/
 /build/
 
+# Ignore generated data files
+/data/
+
 # Ignore object files and intermediate files
 *.o
 *.tmp
@@ -16,3 +19,4 @@
 
 # Ignore memory analysis reports
 memory_leak_report.txt
+.aider*

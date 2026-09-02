@@ -6,6 +6,7 @@
 CXX = clang++
 CXXFLAGS_BASE = -Wall -Wextra -g -std=c++17 -stdlib=libc++
 ASAN_FLAGS = -fsanitize=address -fno-omit-frame-pointer
+COVERAGE_FLAGS = -fprofile-instr-generate -fcoverage-mapping
 
 # MSYS2 Clang64 root (adjust if your MSYS2 lives elsewhere)
 MINGW_PREFIX ?= C:/msys64/clang64
@@ -18,6 +19,7 @@ LDFLAGS = -L$(MINGW_PREFIX)/lib -lgtest -lgmock -lgtest_main -lpthread
 TARGET = bin/LMS.exe
 TEST_TARGET = bin/tests.exe
 TEST_TARGET_ASAN = bin/tests_asan.exe
+TEST_TARGET_COV = bin/tests_cov.exe
 
 # Directories
 SRCDIR = src
@@ -30,10 +32,12 @@ directories:
 	@if not exist $(subst /,\,$(BINDIR)) mkdir $(subst /,\,$(BINDIR))
 	@if not exist $(subst /,\,$(BUILDDIR)) mkdir $(subst /,\,$(BUILDDIR))
 
-# Sources
-SRCS = $(filter-out $(SRCDIR)/main.cpp, $(wildcard $(SRCDIR)/*.cpp))
+# Sources — include the current source tree depth without relying on a
+# shell-specific recursive glob. Keep this list in sync if a deeper level is
+# introduced.
+SRCS = $(filter-out $(SRCDIR)/main.cpp, $(wildcard $(SRCDIR)/*.cpp $(SRCDIR)/*/*.cpp $(SRCDIR)/*/*/*.cpp))
 MAIN_SRC = $(SRCDIR)/main.cpp
-TEST_SRCS = $(wildcard $(TESTDIR)/*.cpp)
+TEST_SRCS = $(wildcard $(TESTDIR)/*.cpp $(TESTDIR)/*/*.cpp $(TESTDIR)/*/*/*.cpp)
 
 # Objects
 OBJS = $(patsubst $(SRCDIR)/%.cpp,$(BUILDDIR)/%.o,$(SRCS))
@@ -54,7 +58,7 @@ CXXFLAGS = $(CXXFLAGS_BASE) $(INCLUDES)
 # Main Targets
 # ==============================================================================
 
-.PHONY: all clean run test memory_leak_check directories
+.PHONY: all clean run test memory_leak_check coverage directories
 
 all: directories $(TARGET)
 
@@ -70,6 +74,10 @@ memory_leak_check: directories $(TEST_TARGET_ASAN)
 	@echo "Running memory leak checks with ASan..."
 	@$(subst /,\,$(TEST_TARGET_ASAN)) > memory_leak_report.txt 2>&1
 	@echo "Memory leak check complete. Check memory_leak_report.txt for details."
+
+coverage: directories $(TEST_TARGET_COV)
+	@echo "Running coverage-instrumented tests..."
+	@./$(TEST_TARGET_COV)
 
 # ==============================================================================
 # Linking Rules
@@ -87,27 +95,46 @@ $(TEST_TARGET_ASAN): $(ALL_ASAN_TEST_OBJS)
 	@echo "Linking ASan-enabled test executable: $@"
 	$(CXX) $(ASAN_FLAGS) $^ -o $@ $(LDFLAGS)
 
+$(TEST_TARGET_COV): $(patsubst %.o,%.cov.o,$(ALL_TEST_OBJS))
+	@echo "Linking coverage-enabled test executable: $@"
+	$(CXX) $(COVERAGE_FLAGS) $^ -o $@ $(LDFLAGS) -fprofile-instr-generate
+
 # ==============================================================================
 # Compilation Rules
 # ==============================================================================
 
-# Standard compilation
+# Standard compilation — pattern rule supports nested directories.
 $(BUILDDIR)/%.o: $(SRCDIR)/%.cpp
 	@echo "Compiling (standard) $< to $@"
+	@if not exist "$(subst /,\,$(@D))" mkdir "$(subst /,\,$(@D))"
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILDDIR)/%.test.o: $(TESTDIR)/%.cpp
 	@echo "Compiling (standard) $< to $@"
+	@if not exist "$(subst /,\,$(@D))" mkdir "$(subst /,\,$(@D))"
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # ASan compilation
 $(BUILDDIR)/%.asan.o: $(SRCDIR)/%.cpp
 	@echo "Compiling (ASan) $< to $@"
+	@if not exist "$(subst /,\,$(@D))" mkdir "$(subst /,\,$(@D))"
 	$(CXX) $(CXXFLAGS) $(ASAN_FLAGS) -c $< -o $@
 
 $(BUILDDIR)/%.test.asan.o: $(TESTDIR)/%.cpp
 	@echo "Compiling (ASan) $< to $@"
+	@if not exist "$(subst /,\,$(@D))" mkdir "$(subst /,\,$(@D))"
 	$(CXX) $(CXXFLAGS) $(ASAN_FLAGS) -c $< -o $@
+
+# Coverage compilation
+$(BUILDDIR)/%.cov.o: $(SRCDIR)/%.cpp
+	@echo "Compiling (coverage) $< to $@"
+	@if not exist "$(subst /,\,$(@D))" mkdir "$(subst /,\,$(@D))"
+	$(CXX) $(CXXFLAGS) $(COVERAGE_FLAGS) -c $< -o $@
+
+$(BUILDDIR)/%.test.cov.o: $(TESTDIR)/%.cpp
+	@echo "Compiling (coverage) $< to $@"
+	@if not exist "$(subst /,\,$(@D))" mkdir "$(subst /,\,$(@D))"
+	$(CXX) $(CXXFLAGS) $(COVERAGE_FLAGS) -c $< -o $@
 
 # ==============================================================================
 # Cleanup
@@ -116,5 +143,9 @@ $(BUILDDIR)/%.test.asan.o: $(TESTDIR)/%.cpp
 clean:
 	@echo "Cleaning up object files and executables..."
 	@if exist $(subst /,\,$(BUILDDIR))\*.o del /q $(subst /,\,$(BUILDDIR))\*.o
+	@if exist $(subst /,\,$(BUILDDIR))\*.asan.o del /q $(subst /,\,$(BUILDDIR))\*.asan.o
+	@if exist $(subst /,\,$(BUILDDIR))\*.cov.o del /q $(subst /,\,$(BUILDDIR))\*.cov.o
 	@if exist $(subst /,\,$(BINDIR))\*.exe del /q $(subst /,\,$(BINDIR))\*.exe
+	@if exist $(subst /,\,$(BUILDDIR)) rmdir /s /q $(subst /,\,$(BUILDDIR))
+	@if exist $(BUILDDIR) rmdir /s /q $(BUILDDIR)
 	@echo "Clean up complete."

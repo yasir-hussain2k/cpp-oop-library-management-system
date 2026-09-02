@@ -1,10 +1,11 @@
 #include "utils.hpp"
+
 #include <cstdlib>
 
 void clearScreen() {
 #ifdef _WIN32
-  system("cls");
+  std::system("cls");
 #else
-  system("clear");
+  std::system("clear");
 #endif
 }
